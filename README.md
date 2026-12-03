@@ -40,15 +40,18 @@ restarts into that account. Root stays locked and the first account is an
 administrator (`wheel`).
 
 ```sh
-mkosi --profile=comet,onboarding build        # or ./build-macos.sh on a Mac
+mkosi --profile=comet,onboarding build        # or: PROFILE=comet,onboarding ./build-macos.sh
 ```
 
 How it fits together (details in the
 [mechanix-onboarding](https://github.com/mecha-org/mechanix-onboarding) repo):
 
-- `mkosi.profiles/onboarding.conf` adds the `mechanix-onboarding` package. Until
-  it is published to the Mecha repo, build the RPM there and drop it in
-  `mkosi.packages/` (mkosi picks it up).
+- `mkosi.profiles/onboarding.conf` adds the `mechanix-onboarding` package. It is
+  not on the Mecha package server yet: the profile installs it from the GitHub
+  release that the mechanix-onboarding repo's workflow publishes, pinned to one
+  build by URL. To update, change the release tag and file name there and
+  rebuild with `-ff` (the package layer is cached). For local experiments, drop
+  an RPM in `mkosi.packages/` (mkosi picks it up).
 - `mkosi.postinst.chroot` creates no user for this profile and points greetd's
   `[initial_session]` at the `mechanix-setup` account and
   `/usr/bin/mechanix-setup-session`. It fails the build if the package is
