@@ -2,34 +2,65 @@
 set -e
 
 USERNAME=mecha
+GREETD_CONFIG=/etc/greetd/config.toml
 
-# From mkosi.env. Required: there is no default password, and an account
-# without a usable one can't unlock its own session.
-if [ -z "${MECHA_USER_PASSWORD:-}" ]; then
-    echo "MECHA_USER_PASSWORD must be set (see README.md)" >&2
-    exit 1
-fi
+# Set user= and command= of greetd's [initial_session].
+set_initial_session() {
+    local user="$1" command="$2"
+    awk -v user="$user" -v command="$command" '
+        /^\[/ { section = $0 }
+        section == "[initial_session]" && /^[[:space:]]*user[[:space:]]*=/ {
+            print "user = \"" user "\""; next }
+        section == "[initial_session]" && /^[[:space:]]*command[[:space:]]*=/ {
+            print "command = \"" command "\""; next }
+        { print }' "$GREETD_CONFIG" > "$GREETD_CONFIG.new"
+    mv "$GREETD_CONFIG.new" "$GREETD_CONFIG"
+}
 
-useradd -m -s /bin/bash "$USERNAME"
-echo "$USERNAME:$MECHA_USER_PASSWORD" | chpasswd
+if [[ " ${PROFILES:-} " == *" onboarding "* ]]; then
+    # Profile "onboarding": no account is baked into the image. The first boot
+    # runs the setup UI (package mechanix-onboarding), which creates the user
+    # the person chooses and then points greetd at it. Until then greetd starts
+    # the setup session as the setup account.
+    if [ ! -x /usr/bin/mechanix-setup-session ] || ! getent passwd mechanix-setup >/dev/null; then
+        echo "the onboarding profile needs the mechanix-onboarding package" \
+             "(see README.md, \"First-boot setup\")" >&2
+        exit 1
+    fi
+    if [ -n "${MECHA_USER_PASSWORD:-}" ] || [ -n "${MECHANIX_LOCKSCREEN_PIN:-}" ]; then
+        echo "note: MECHA_USER_PASSWORD/MECHANIX_LOCKSCREEN_PIN are ignored by" \
+             "the onboarding profile: the account is created on first boot" >&2
+    fi
+    set_initial_session mechanix-setup /usr/bin/mechanix-setup-session
+else
+    # From mkosi.env. Required: there is no default password, and an account
+    # without a usable one can't unlock its own session.
+    if [ -z "${MECHA_USER_PASSWORD:-}" ]; then
+        echo "MECHA_USER_PASSWORD must be set (see README.md)" >&2
+        exit 1
+    fi
 
-usermod -aG wheel,video "$USERNAME"
+    useradd -m -s /bin/bash "$USERNAME"
+    echo "$USERNAME:$MECHA_USER_PASSWORD" | chpasswd
 
-# From mkosi.env. Unset, the lock screen asks for the account password.
-if [ -n "${MECHANIX_LOCKSCREEN_PIN:-}" ]; then
-    case "$MECHANIX_LOCKSCREEN_PIN" in
-        [0-9][0-9][0-9][0-9]) ;;
-        *)
-            echo "MECHANIX_LOCKSCREEN_PIN must be exactly 4 digits" >&2
-            exit 1
-            ;;
-    esac
-    PIN_FILE=/etc/mechanix/pin.passwd
-    install -d -m 0750 -o root -g "$USERNAME" "$(dirname "$PIN_FILE")"
-    HASH="$(openssl passwd -6 "$MECHANIX_LOCKSCREEN_PIN")"
-    printf '%s:%s\n' "$USERNAME" "$HASH" > "$PIN_FILE"
-    chown root:"$USERNAME" "$PIN_FILE"
-    chmod 0640 "$PIN_FILE"
+    usermod -aG wheel,video "$USERNAME"
+
+    # From mkosi.env. Unset, the lock screen asks for the account password.
+    if [ -n "${MECHANIX_LOCKSCREEN_PIN:-}" ]; then
+        case "$MECHANIX_LOCKSCREEN_PIN" in
+            [0-9][0-9][0-9][0-9]) ;;
+            *)
+                echo "MECHANIX_LOCKSCREEN_PIN must be exactly 4 digits" >&2
+                exit 1
+                ;;
+        esac
+        PIN_FILE=/etc/mechanix/pin.passwd
+        install -d -m 0750 -o root -g "$USERNAME" "$(dirname "$PIN_FILE")"
+        HASH="$(openssl passwd -6 "$MECHANIX_LOCKSCREEN_PIN")"
+        printf '%s:%s\n' "$USERNAME" "$HASH" > "$PIN_FILE"
+        chown root:"$USERNAME" "$PIN_FILE"
+        chmod 0640 "$PIN_FILE"
+    fi
 fi
 
 glib-compile-schemas /usr/share/glib-2.0/schemas/
