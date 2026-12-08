@@ -4,24 +4,11 @@ set -e
 USERNAME=mecha
 GREETD_CONFIG=/etc/greetd/config.toml
 
-# Set user= and command= of greetd's [initial_session].
-set_initial_session() {
-    local user="$1" command="$2"
-    awk -v user="$user" -v command="$command" '
-        /^\[/ { section = $0 }
-        section == "[initial_session]" && /^[[:space:]]*user[[:space:]]*=/ {
-            print "user = \"" user "\""; next }
-        section == "[initial_session]" && /^[[:space:]]*command[[:space:]]*=/ {
-            print "command = \"" command "\""; next }
-        { print }' "$GREETD_CONFIG" > "$GREETD_CONFIG.new"
-    mv "$GREETD_CONFIG.new" "$GREETD_CONFIG"
-}
-
 if [[ " ${PROFILES:-} " == *" onboarding "* ]]; then
-    # Profile "onboarding": no account is baked into the image. The first boot
-    # runs the setup UI (package mechanix-onboarding), which creates the user
-    # the person chooses and then points greetd at it. Until then greetd starts
-    # the setup session as the setup account.
+    # Profile "onboarding": no account is baked into the image. The package
+    # mechanix-onboarding ships mechanix-onboarding-boot.service, which points
+    # greetd at the setup session on every boot until setup is finished, so
+    # nothing is edited here.
     if [ ! -x /usr/bin/mechanix-setup-session ] || ! getent passwd mechanix-setup >/dev/null; then
         echo "the onboarding profile needs the mechanix-onboarding package" \
              "(see README.md, \"First-boot setup\")" >&2
@@ -31,7 +18,6 @@ if [[ " ${PROFILES:-} " == *" onboarding "* ]]; then
         echo "note: MECHA_USER_PASSWORD/MECHANIX_LOCKSCREEN_PIN are ignored by" \
              "the onboarding profile: the account is created on first boot" >&2
     fi
-    set_initial_session mechanix-setup /usr/bin/mechanix-setup-session
 else
     # From mkosi.env. Required: there is no default password, and an account
     # without a usable one can't unlock its own session.
