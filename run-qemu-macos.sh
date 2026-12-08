@@ -68,7 +68,7 @@ echo "monitor: $MON  serial log: $RUN_DIR/serial.log  ssh: localhost:$SSH_PORT  
 exec qemu-system-aarch64 -name mechanix-os \
     -accel hvf -M virt -cpu host -smp "$CPUS" -m "$RAM" \
     -kernel "${IMAGE%.raw}.vmlinuz" -initrd "${IMAGE%.raw}.initrd" \
-    -append "root=/dev/vda2 rootwait console=tty0 console=ttyAMA0 selinux=0" \
+    -append "root=/dev/vda2 rootwait console=tty0 console=ttyAMA0 selinux=0 ${EXTRA_CMDLINE:-}" \
     -drive "file=$IMAGE,if=none,id=d0,format=raw$SNAPSHOT" \
     -device virtio-blk-pci,drive=d0 \
     -device "virtio-gpu-pci,xres=${RES%x*},yres=${RES#*x}" \
