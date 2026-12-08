@@ -51,8 +51,15 @@ fi
 
 glib-compile-schemas /usr/share/glib-2.0/schemas/
 
-ln -snf /usr/share/zoneinfo/Asia/Kolkata /etc/localtime
-echo "Asia/Kolkata" > /etc/timezone
+# The time zone the image starts with. The onboarding image starts on UTC: the
+# setup wizard asks for the real one, so nothing is assumed about the region.
+if [[ " ${PROFILES:-} " == *" onboarding "* ]]; then
+    DEFAULT_TZ=UTC
+else
+    DEFAULT_TZ=Asia/Kolkata
+fi
+ln -snf "/usr/share/zoneinfo/$DEFAULT_TZ" /etc/localtime
+echo "$DEFAULT_TZ" > /etc/timezone
 
 # Traceability: IMAGE_VERSION/VARIANT_ID always set; BUILD_ID (commit sha) only when CI provides MECHA_COMMIT_SHA.
 VARIANT_ID="${PROFILES:-comet}"
