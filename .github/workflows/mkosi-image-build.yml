@@ -90,11 +90,24 @@ jobs:
           echo "BUILD_VERSION=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
           echo "COMMIT_SHA=${GITHUB_SHA:0:7}" >> "$GITHUB_ENV"
 
+      # The first-boot setup branch builds the onboarding profile as well, so
+      # the artifact is the image that exercises the setup flow.
+      - name: Choose profiles
+        run: |
+          set -eu
+          if [ "${GITHUB_REF_NAME}" = "feature/first-boot-onboarding" ]; then
+            echo "PROFILES=comet,onboarding" >> "$GITHUB_ENV"
+            echo "IMAGE_TAG=-onboarding" >> "$GITHUB_ENV"
+          else
+            echo "PROFILES=comet" >> "$GITHUB_ENV"
+            echo "IMAGE_TAG=" >> "$GITHUB_ENV"
+          fi
+
       # 6. Build image
       - name: Build image with mkosi
         run: |
           set -euxo pipefail
-          mkosi --profile=comet --image-version="${BUILD_VERSION}" \
+          mkosi --profile="${PROFILES}" --image-version="${BUILD_VERSION}" \
             --environment=MECHA_COMMIT_SHA="${COMMIT_SHA}" -f build
           test -f "${MKOSI_OUTPUT}"
 
@@ -103,7 +116,7 @@ jobs:
         run: |
           set -euxo pipefail
 
-          FINAL_NAME="mechanix-os-${BUILD_VERSION}.raw"
+          FINAL_NAME="mechanix-os${IMAGE_TAG}-${BUILD_VERSION}.raw"
 
           mkdir -p /opt/mecha
           mv "${MKOSI_OUTPUT}" /opt/mecha/${FINAL_NAME}
